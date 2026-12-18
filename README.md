@@ -5,7 +5,7 @@
 [![Coverage Status](https://coveralls.io/repos/github/go-goyave/filter/badge.svg)](https://coveralls.io/github/go-goyave/filter)
 [![Go Reference](https://pkg.go.dev/badge/goyave.dev/filter.svg)](https://pkg.go.dev/goyave.dev/filter)
 
-`goyave.dev/filter` allows powerful filtering using query parameters. Inspired by [nestjsx/crud](https://github.com/nestjsx/crud/wiki/Requests).
+`goyave.dev/filter` allows powerful filtering using query parameters using **GORM**. Other ORMs are not supported. Inspired by [nestjsx/crud](https://github.com/nestjsx/crud/wiki/Requests).
 
 ## Usage
 
@@ -28,13 +28,16 @@ router.Get("/users", user.Index).ValidateQuery(filter.Validation)
 Then, create a new method in your repository and service:
 ```go
 // database/repository/user.go
-import "goyave.dev/filter"
+import (
+	"goyave.dev/filter"
+	"goyave.dev/goyave/v6/database/orm/gorm"
+)
 
 //...
 
 func (r *User) Paginate(ctx context.Context, request *filter.Request) (*database.Paginator[*model.User], error) {
 	users := []*model.User{}
-	paginator, err := filter.Scope(session.DB(ctx, r.DB), request, &users)
+	paginator, err := filter.Scope(gorm.DB(ctx, r.DB), request, &users)
 	return paginator, errwrap.New(err)
 }
 ```
@@ -63,7 +66,7 @@ And **that's it**! Now your front-end can add query parameters to filter as it w
 You can also find records without paginating using `ScopeUnpaginated()`:
 ```go
 var users []*model.User
-tx := filter.ScopeUnpaginated(session.DB(ctx, r.DB), request, &users)
+tx := filter.ScopeUnpaginated(gorm.DB(ctx, r.DB), request, &users)
 ```
 *Note: `ScopeUnpaginated()` returns a `*gorm.DB`, not directly an error. To check for errors, use `tx.Error`.*
 
@@ -107,7 +110,7 @@ settings := &filter.Settings[*model.User]{
 	},
 }
 results := []*model.User{}
-paginator, err := settings.Scope(session.DB(ctx, r.DB), request, &results)
+paginator, err := settings.Scope(gorm.DB(ctx, r.DB), request, &results)
 ```
 
 You can customize the names of the query parameters using the following global variables:
@@ -328,7 +331,7 @@ type MyModel struct{
 If you want to add static conditions (not automatically defined by the library), it is advised to group them like so:
 ```go
 users := []*model.User{}
-db = session.DB(ctx, r.DB).Where(r.DB.Where("username LIKE ?", "%Miss%").Or("username LIKE ?", "%Ms.%"))
+db = gorm.DB(ctx, r.DB).Where(r.DB.Where("username LIKE ?", "%Miss%").Or("username LIKE ?", "%Ms.%"))
 paginator, err := filter.Scope(db, request, &users)
 ```
 
@@ -446,7 +449,7 @@ Manual joins are supported and won't clash with joins that are automatically gen
 // database/repository/user.go
 func (r *User) Paginate(ctx context.Context, request *filter.Request) (*database.Paginator[*model.User], error) {
 	var users []*model.User
-	db := session.DB(ctx, r.DB).Joins("Relation")
+	db := gorm.DB(ctx, r.DB).Joins("Relation")
 
 	settings := &filter.Settings[*model.User]{
 		Whitelist: filter.Whitelist{

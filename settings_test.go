@@ -14,7 +14,7 @@ import (
 	"gorm.io/gorm/clause"
 	"gorm.io/gorm/logger"
 	"gorm.io/gorm/schema"
-	"goyave.dev/goyave/v6/database"
+	gormAdapter "goyave.dev/goyave/v6/database/orm/gorm"
 
 	"goyave.dev/goyave/v6/util/typeutil"
 )
@@ -166,7 +166,7 @@ func openMockDB(t *testing.T) (*gorm.DB, sqlmock.Sqlmock) {
 	return db, mock
 }
 
-func runScope(t *testing.T, settings *Settings[*TestScopeModel], request *Request, sqlExpect func(mock sqlmock.Sqlmock)) (*database.Paginator[*TestScopeModel], error) {
+func runScope(t *testing.T, settings *Settings[*TestScopeModel], request *Request, sqlExpect func(mock sqlmock.Sqlmock)) (*gormAdapter.Paginator[*TestScopeModel], error) {
 	db, mock := openMockDB(t)
 
 	sqlExpect(mock)

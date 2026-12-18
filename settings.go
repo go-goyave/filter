@@ -10,7 +10,7 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 	"gorm.io/gorm/schema"
-	"goyave.dev/goyave/v6/database"
+	gormAdapter "goyave.dev/goyave/v6/database/orm/gorm"
 	"goyave.dev/goyave/v6/util/errwrap"
 	"goyave.dev/goyave/v6/util/typeutil"
 )
@@ -146,7 +146,7 @@ func parseModel(db *gorm.DB, model any) (*schema.Schema, error) {
 
 // Scope using the default [Settings]. See [Settings.Scope] for more details.
 // It uses a [Whitelist] that allows all fields but no relation. The search feature is disabled.
-func Scope[T any](db *gorm.DB, request *Request, dest *[]T) (*database.Paginator[T], error) {
+func Scope[T any](db *gorm.DB, request *Request, dest *[]T) (*gormAdapter.Paginator[T], error) {
 	settings := &Settings[T]{
 		DisableSearch: true,
 		Whitelist:     Whitelist{Fields: AllowAllFields},
@@ -167,15 +167,15 @@ func ScopeUnpaginated[T any](db *gorm.DB, request *Request, dest *[]T) *gorm.DB 
 // Scope apply all filters, sorts and joins defined in the request's data to the given [*gorm.DB]
 // and process pagination. Returns the resulting [*database.Paginator].
 // The given request is expected to be validated using [Validation].
-func (s *Settings[T]) Scope(db *gorm.DB, request *Request, dest *[]T) (*database.Paginator[T], error) {
+func (s *Settings[T]) Scope(db *gorm.DB, request *Request, dest *[]T) (*gormAdapter.Paginator[T], error) {
 	page := request.Page.Default(1)
 	pageSize := request.PerPage.Default(DefaultPageSize)
 
-	var paginator *database.Paginator[T]
+	var paginator *gormAdapter.Paginator[T]
 	err := db.Transaction(func(tx *gorm.DB) error {
 		tx, schema, hasJoins := s.scopeCommon(tx, request, dest)
 
-		paginator = database.NewPaginator(tx, page, pageSize, dest)
+		paginator = gormAdapter.NewPaginator(tx, page, pageSize, dest)
 		err := paginator.UpdatePageInfo()
 		if err != nil {
 			return errwrap.New(err)

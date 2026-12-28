@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 )
 
@@ -386,4 +387,178 @@ func TestJoinScopeComputedField(t *testing.T) {
 		assert.Equal(t, []string{"`join_relation_model_computeds`.`a`", "`join_relation_model_computeds`.`b`", "(UPPER(`join_relation_model_computeds`.b)) `c`"}, tx.Statement.Selects)
 	}
 	assert.Equal(t, []string{"a", "b", "c"}, join.selectCache["Relation"])
+}
+
+func TestJoinExistsRegexp(t *testing.T) {
+	cases := []struct {
+		desc          string
+		sql           string
+		wantTableName string
+		wantAlias     string
+	}{
+		{
+			desc:          "left_join",
+			sql:           `LEFT JOIN "TableName" ON a.b = c.d`,
+			wantTableName: "TableName",
+			wantAlias:     "",
+		},
+		{
+			desc:          "alias_left_join",
+			sql:           `LEFT JOIN "TableName" c ON a.b = c.d`,
+			wantTableName: "TableName",
+			wantAlias:     "c",
+		},
+		{
+			desc:          "alias_as_left_join",
+			sql:           `LEFT JOIN "TableName" AS c ON a.b = c.d`,
+			wantTableName: "TableName",
+			wantAlias:     "c",
+		},
+		{
+			desc:          "right_join",
+			sql:           `RIGHT JOIN "TableName" ON a.b = c.d`,
+			wantTableName: "TableName",
+			wantAlias:     "",
+		},
+		{
+			desc:          "alias_right_join",
+			sql:           `RIGHT JOIN "TableName" c ON a.b = c.d`,
+			wantTableName: "TableName",
+			wantAlias:     "c",
+		},
+		{
+			desc:          "alias_as_right_join",
+			sql:           `RIGHT JOIN "TableName" AS c ON a.b = c.d`,
+			wantTableName: "TableName",
+			wantAlias:     "c",
+		},
+		{
+			desc:          "outer_join",
+			sql:           `OUTER JOIN "TableName" ON a.b = c.d`,
+			wantTableName: "TableName",
+			wantAlias:     "",
+		},
+		{
+			desc:          "alias_outer_join",
+			sql:           `OUTER JOIN "TableName" c ON a.b = c.d`,
+			wantTableName: "TableName",
+			wantAlias:     "c",
+		},
+		{
+			desc:          "alias_as_ outer_join",
+			sql:           `OUTER JOIN "TableName" AS c ON a.b = c.d`,
+			wantTableName: "TableName",
+			wantAlias:     "c",
+		},
+		{
+			desc:          "full_outer_join",
+			sql:           `FULL OUTER JOIN "TableName" ON a.b = c.d`,
+			wantTableName: "TableName",
+			wantAlias:     "",
+		},
+		{
+			desc:          "alias_full_outer_join",
+			sql:           `FULL OUTER JOIN "TableName" c ON a.b = c.d`,
+			wantTableName: "TableName",
+			wantAlias:     "c",
+		},
+		{
+			desc:          "alias_as_full_outer_join",
+			sql:           `FULL OUTER JOIN "TableName" AS c ON a.b = c.d`,
+			wantTableName: "TableName",
+			wantAlias:     "c",
+		},
+		{
+			desc:          "subquery",
+			sql:           `LEFT JOIN (SELECT * FROM "TableName") c ON a.b = c.d`,
+			wantTableName: "",
+			wantAlias:     "c",
+		},
+		{
+			desc:          "subquery with join",
+			sql:           `LEFT JOIN (SELECT * FROM "TableName" LEFT JOIN "OtherTable" e ON f.g = h.i) c ON a.b = c.d`,
+			wantTableName: "",
+			wantAlias:     "c",
+		},
+		{
+			desc: "multiline_subquery",
+			sql: `LEFT JOIN (
+					SELECT * FROM "TableName"
+				) c ON a.b = c.d`,
+			wantTableName: "",
+			wantAlias:     "c",
+		},
+		{
+			desc:          "subquery_as",
+			sql:           `LEFT JOIN (SELECT * FROM "TableName" WHERE e.f = g.h) AS c ON a.b = c.d`,
+			wantTableName: "",
+			wantAlias:     "c",
+		},
+		{
+			desc:          "lateral",
+			sql:           `LEFT JOIN LATERAL (SELECT * FROM "TableName") c ON TRUE`,
+			wantTableName: "",
+			wantAlias:     "c",
+		},
+		{
+			desc:          "underscore",
+			sql:           `LEFT JOIN "Table_Name" ON a.b = c.d`,
+			wantTableName: "Table_Name",
+			wantAlias:     "",
+		},
+		{
+			desc:          "no_quotes",
+			sql:           `LEFT JOIN TableName c ON a.b = c.d`,
+			wantTableName: "TableName",
+			wantAlias:     "c",
+		},
+		{
+			desc:          "using",
+			sql:           `JOIN t USING (id)`,
+			wantTableName: "t",
+			wantAlias:     "",
+		},
+		{
+			desc:          "using_alias",
+			sql:           `JOIN t config USING (id)`,
+			wantTableName: "t",
+			wantAlias:     "config",
+		},
+		{
+			desc:          "natural_join",
+			sql:           `NATURAL LEFT JOIN "TableName" WHERE a.b = c.d`,
+			wantTableName: "TableName",
+			wantAlias:     "",
+		},
+		{
+			desc:          "alias_natural_join",
+			sql:           `NATURAL LEFT JOIN "TableName" c WHERE a.b = c.d`,
+			wantTableName: "TableName",
+			wantAlias:     "c",
+		},
+		{
+			desc:          "cross_join",
+			sql:           `CROSS JOIN "TableName" WHERE a.b = c.d`,
+			wantTableName: "TableName",
+			wantAlias:     "",
+		},
+		{
+			desc:          "alias_cross_join",
+			sql:           `CROSS JOIN "TableName" c WHERE a.b = c.d`,
+			wantTableName: "TableName",
+			wantAlias:     "c",
+		},
+	}
+
+	for _, c := range cases {
+		t.Run(c.desc, func(t *testing.T) {
+			groups := joinRegex.FindStringSubmatch(c.sql)
+			require.NotNil(t, groups)
+			tableName := groups[joinRegex.SubexpIndex("TableName")]
+			aliasName := groups[joinRegex.SubexpIndex("Alias")]
+
+			assert.Equal(t, c.wantTableName, tableName)
+			assert.Equal(t, c.wantAlias, aliasName)
+		})
+	}
 }

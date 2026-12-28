@@ -14,7 +14,7 @@ import (
 )
 
 var (
-	joinRegex = regexp.MustCompile("(?i)((LEFT|RIGHT|FULL)\\s+)?((OUTER|INNER)\\s+)?JOIN\\s+[\"'`]?(?P<TableName>\\w+)[\"'`]?\\s+((AS\\s+)?[\"'`]?(?P<Alias>\\w+)[\"'`]?)?\\s*ON")
+	joinRegex = regexp.MustCompile("(?is)JOIN\\s+(?:LATERAL\\s+)?([\"'`]?(?P<TableName>\\w+)[\"'`]?|\\(.+?\\))(\\s+(AS\\s+)?[\"'`]?(?P<Alias>\\w+)[\"'`]?)?\\s+(?:ON|USING|WHERE)\\s*")
 )
 
 // Join structured representation of a join query.
@@ -186,9 +186,11 @@ func joinExists(stmt *gorm.Statement, join clause.Join) bool {
 		if groups != nil {
 			tableName := groups[joinRegex.SubexpIndex("TableName")]
 			aliasName := groups[joinRegex.SubexpIndex("Alias")]
-			tableMatch := tableName == join.Table.Name
-			aliasMatch := aliasName == "" || aliasName == join.Table.Alias
-			if tableMatch && aliasMatch {
+			ref := join.Table.Alias
+			if ref == "" {
+				ref = join.Table.Name
+			}
+			if (aliasName != "" && aliasName == ref) || tableName == ref {
 				return true
 			}
 		}
